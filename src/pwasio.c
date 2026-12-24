@@ -201,11 +201,18 @@ static void _io_changed(void *_data, void *port, uint32_t id, void *area,
   if (port && id == SPA_IO_Buffers)
     engine->channels[*(size_t *)port].io = area;
 }
+// wine's timers use CLOCK_MONOTONIC_RAW, pipewire's clock is CLOCK_MONOTONIC
+static size_t host_nsec(size_t nsec) {
+  struct timespec mono, raw;
+  clock_gettime(CLOCK_MONOTONIC, &mono);
+  clock_gettime(CLOCK_MONOTONIC_RAW, &raw);
+  return nsec + SPA_TIMESPEC_TO_NSEC(&raw) - SPA_TIMESPEC_TO_NSEC(&mono);
+}
 static void _process(void *_data, struct spa_io_position *pos) {
   struct engine *engine = _data;
 
   engine->pos = pos->clock.position;
-  engine->nsec = pos->clock.nsec;
+  engine->nsec = host_nsec(pos->clock.nsec);
 
   struct pw_buffer *buf;
   for (size_t i = 0; i < engine->n_channels; i++) {
